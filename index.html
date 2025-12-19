@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Luxury Tree - Custom Edition</title>
+    <title>Christmas Tree For HiCloud</title>
     
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;800&family=Ma+Shan+Zheng&display=swap');
@@ -675,38 +675,47 @@
             URL.revokeObjectURL(url);
         }
 
-        function importSceneData(jsonData) {
+
+        function importSceneData(data) {
             try {
-                const data = JSON.parse(jsonData);
-                
+
                 if (data.title) {
-                    document.getElementById('main-title').innerText = data.title;
-                }
-                
-                if (data.isGestureSwitchEnabled !== undefined) {
-                    STATE.isGestureSwitchEnabled = data.isGestureSwitchEnabled;
-                    const btn = document.getElementById('btn-switch-theme');
-                    if (STATE.isGestureSwitchEnabled) btn.classList.remove('disabled');
-                    else btn.classList.add('disabled');
+                    const titleEl = document.getElementById('main-title');
+                    if (titleEl) titleEl.innerText = data.title;
                 }
 
-                if (data.letter) STATE.letterContent = data.letter;
+                if (data.isGestureSwitchEnabled !== undefined) {
+                    STATE.isGestureSwitchEnabled = data.isGestureSwitchEnabled;
+
+                    const btn = document.getElementById('btn-switch-theme');
+                    if (btn) {
+                        btn.classList.toggle('disabled', !STATE.isGestureSwitchEnabled);
+                    }
+                }
+
+                if (data.letter) {
+                    STATE.letterContent = data.letter;
+                }
 
                 if (data.music) {
                     STATE.musicData = data.music;
                     const audioEl = document.getElementById('bg-music');
-                    audioEl.src = data.music;
-                    audioEl.currentTime = 0;
-                    audioEl.play().catch(console.warn);
+                    if (audioEl) {
+                        audioEl.src = data.music;
+                        audioEl.currentTime = 0;
+                        audioEl.play().catch(() => {
+                            console.log("Autoplay blocked, waiting for user gesture");
+                        });
+                    }
                 }
 
                 clearPhotos();
-                if (data.photos && Array.isArray(data.photos)) {
+                if (Array.isArray(data.photos)) {
                     const loader = new THREE.TextureLoader();
                     data.photos.forEach(src => {
-                        loader.load(src, t => { 
-                            t.colorSpace = THREE.SRGBColorSpace; 
-                            addPhotoToScene(t); 
+                        loader.load(src, t => {
+                            t.colorSpace = THREE.SRGBColorSpace;
+                            addPhotoToScene(t);
                         });
                     });
                 }
@@ -714,14 +723,15 @@
                 if (data.theme !== undefined) {
                     switchTheme(data.theme);
                 }
-                
+
                 document.documentElement.requestFullscreen().catch(err => {
-                    console.log("Auto fullscreen blocked by browser policy:", err);
+                    console.log("Auto fullscreen blocked:", err);
                 });
+
+                console.log("Scene data imported successfully");
 
             } catch (e) {
                 console.error("Import failed:", e);
-                alert("文件格式错误，无法导入");
             }
         }
 
