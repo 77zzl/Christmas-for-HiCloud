@@ -96,6 +96,36 @@
     <div id="loader"><div class="spinner"></div></div>
     <div id="canvas-container"></div>
 
+    <div id="ui-layer">
+        <div id="main-title"></div>
+
+        <div id="top-right-controls">
+            <div class="control-col" id="col-media">
+                <button id="btn-bg-music" class="control-btn">上传音乐</button>
+                <button id="btn-add-photo" class="control-btn">上传照片</button>
+                <button id="btn-write-letter" class="control-btn">上传书信</button>
+                <button id="btn-set-title" class="control-btn">设置标题</button>
+            </div>
+            <div class="control-col" id="col-system">
+                <button id="btn-import" class="control-btn">导入网页</button>
+                <button id="btn-export" class="control-btn">导出网页</button>
+                <button id="btn-fullscreen" class="control-btn">全屏显示</button>
+                <button id="btn-switch-theme" class="control-btn">颜色切换</button>
+            </div>
+        </div>
+        <input type="file" id="file-input" multiple accept="image/*">
+        <input type="file" id="music-input" accept="audio/mp3,audio/*">
+        <input type="file" id="import-input" accept=".json">
+    </div>
+
+    <div id="letter-editor-modal">
+        <h3>撰写你的心意</h3>
+        <textarea id="letter-text-input" placeholder="在这里写下你想说的话..."></textarea>
+        <div class="modal-btn-group">
+            <button id="btn-cancel-letter" class="control-btn" style="width: 80px;">取消</button>
+            <button id="btn-save-letter" class="control-btn" style="width: 80px;">保存</button>
+        </div>
+    </div>
 
     <div id="letter-overlay">
         <div class="letter-paper">
@@ -675,47 +705,38 @@
             URL.revokeObjectURL(url);
         }
 
-
-        function importSceneData(data) {
+        function importSceneData(jsonData) {
             try {
-
+                const data = JSON.parse(jsonData);
+                
                 if (data.title) {
-                    const titleEl = document.getElementById('main-title');
-                    if (titleEl) titleEl.innerText = data.title;
+                    document.getElementById('main-title').innerText = data.title;
                 }
-
+                
                 if (data.isGestureSwitchEnabled !== undefined) {
                     STATE.isGestureSwitchEnabled = data.isGestureSwitchEnabled;
-
                     const btn = document.getElementById('btn-switch-theme');
-                    if (btn) {
-                        btn.classList.toggle('disabled', !STATE.isGestureSwitchEnabled);
-                    }
+                    if (STATE.isGestureSwitchEnabled) btn.classList.remove('disabled');
+                    else btn.classList.add('disabled');
                 }
 
-                if (data.letter) {
-                    STATE.letterContent = data.letter;
-                }
+                if (data.letter) STATE.letterContent = data.letter;
 
                 if (data.music) {
                     STATE.musicData = data.music;
                     const audioEl = document.getElementById('bg-music');
-                    if (audioEl) {
-                        audioEl.src = data.music;
-                        audioEl.currentTime = 0;
-                        audioEl.play().catch(() => {
-                            console.log("Autoplay blocked, waiting for user gesture");
-                        });
-                    }
+                    audioEl.src = data.music;
+                    audioEl.currentTime = 0;
+                    audioEl.play().catch(console.warn);
                 }
 
                 clearPhotos();
-                if (Array.isArray(data.photos)) {
+                if (data.photos && Array.isArray(data.photos)) {
                     const loader = new THREE.TextureLoader();
                     data.photos.forEach(src => {
-                        loader.load(src, t => {
-                            t.colorSpace = THREE.SRGBColorSpace;
-                            addPhotoToScene(t);
+                        loader.load(src, t => { 
+                            t.colorSpace = THREE.SRGBColorSpace; 
+                            addPhotoToScene(t); 
                         });
                     });
                 }
@@ -723,15 +744,14 @@
                 if (data.theme !== undefined) {
                     switchTheme(data.theme);
                 }
-
+                
                 document.documentElement.requestFullscreen().catch(err => {
-                    console.log("Auto fullscreen blocked:", err);
+                    console.log("Auto fullscreen blocked by browser policy:", err);
                 });
-
-                console.log("Scene data imported successfully");
 
             } catch (e) {
                 console.error("Import failed:", e);
+                alert("文件格式错误，无法导入");
             }
         }
 
@@ -1003,31 +1023,31 @@
             };
 
             const btnSwitch = document.getElementById('btn-switch-theme');
-            if (btnSwitch) {
-                btnSwitch.onclick = (e) => {
-                    e.stopPropagation();
-                    STATE.isGestureSwitchEnabled = !STATE.isGestureSwitchEnabled;
-                    btnSwitch.textContent = STATE.isGestureSwitchEnabled ? "颜色切换" : "颜色切换";
-                    if (STATE.isGestureSwitchEnabled) {
-                        btnSwitch.classList.remove('disabled');
-                    } else {
-                        btnSwitch.classList.add('disabled');
-                    }
-                };
-            }
+            btnSwitch.onclick = (e) => {
+                e.stopPropagation();
+                STATE.isGestureSwitchEnabled = !STATE.isGestureSwitchEnabled;
+                btnSwitch.textContent = STATE.isGestureSwitchEnabled ? "颜色切换" : "颜色切换";
+                if (STATE.isGestureSwitchEnabled) {
+                    btnSwitch.classList.remove('disabled');
+                } else {
+                    btnSwitch.classList.add('disabled');
+                }
+            };
         }
 
         init();
         window.addEventListener('load', () => {
             fetch('./final_scene.json')
-                .then(res => res.json())
-                .then(data => {
-                    importSceneData(data);
+                .then(res => res.text())   // 🔴 关键：不是 res.json()
+                .then(text => {
+                    importSceneData(text); // 传字符串
                 })
                 .catch(err => {
                     console.error('Failed to load final_scene.json', err);
                 });
         });
+
+
     </script>
 </body>
 </html>
